@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amazon Keyword Performance Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap');
+        
+        :root {
+            --primary: #00A8E8;
+        }
+        
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+        
+        .navbar {
+            background: linear-gradient(90deg, #00A8E8, #0077A8);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .dashboard-card {
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 168, 232, 0.1);
+            transition: transform 0.2s;
+        }
+        
+        .dashboard-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .kpi-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #00A8E8;
+        }
+        
+        .filter-panel {
+            background: #f8f9fa;
+            border-radius: 16px;
+            padding: 20px;
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 380px;
+        }
+        
+        .table-responsive {
+            max-height: 500px;
+            overflow: auto;
+        }
+        
+        .status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        
+        .deep-insight {
+            background: linear-gradient(135deg, #f0f8ff, #e6f7ff);
+            border-left: 6px solid #00A8E8;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold fs-3 d-flex align-items-center" href="#">
+                <span class="me-2">📊</span>
+                Amazon Keyword Performance Dashboard
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <div class="text-white small">
+                    <span id="record-count" class="badge bg-light text-dark px-3 py-2">0 records loaded</span>
+                </div>
+                
+                <!-- Upload -->
+                <div class="d-flex align-items-center bg-white text-dark rounded-3 px-3 py-1 shadow-sm">
+                    <label for="fileUpload" class="btn btn-sm btn-outline-primary mb-0 d-flex align-items-center gap-2 cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M8 2a.5.5 0 0 1 .5.5v5.293l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 7.793V2.5A.5.5 0 0 1 8 2z"/>
+                            <path d="M3 12.5v-2a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5z"/>
+                            <path d="M11 12.5v-2a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5z"/>
+                        </svg>
+                        Upload Excel
+                    </label>
+                    <input type="file" id="fileUpload" accept=".xlsx,.xls" class="d-none" onchange="handleFileUpload(event)">
+                </div>
+                
+                <button onclick="exportFilteredData()" class="btn btn-sm btn-light d-flex align-items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M5.5 6.5A.5.5 0 0 1 6 7v6.5a.5.5 0 0 1-.5.5H2.5a.5.5 0 0 1-.5-.5V7a.5.5 0 0 1 .5-.5h3z"/>
+                        <path d="M8 1.5a.5.5 0 0 1 .5.5v5.293l2.146-2.147a.5.5 0 1 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 7.293V2a.5.5 0 0 1 .5-.5z"/>
+                        <path d="M10 11.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3z"/>
+                    </svg>
+                    Export CSV
+                </button>
+                
+                <a href="#" onclick="resetDashboard()" class="text-white text-decoration-none small fw-medium">Reset Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid py-4">
+        <div class="row">
+            
+            <!-- FILTERS / SLICERS -->
+            <div class="col-lg-3">
+                <div class="filter-panel">
+                    <h5 class="d-flex align-items-center gap-2 mb-3">
+                        <span>🔎 Filters &amp; Slicers</span>
+                    </h5>
+                    
+                    <!-- Search -->
+                    <div class="mb-3">
+                        <label class="form-label fw-medium text-muted small">Keyword Search</label>
+                        <input type="text" id="keywordSearch" class="form-control" placeholder="Search by keyword..." onkeyup="if(event.key==='Enter') applyFilters()">
+                    </div>
+                    
+                    <!-- Keyword Type Slicer -->
+                    <div class="mb-3">
+                        <label class="form-label fw-medium text-muted small">Keyword Type</label>
+                        <select id="keywordTypeFilter" multiple class="form-select" size="4" onchange="applyFilters()"></select>
+                        <div class="form-text small text-muted">Hold Ctrl/Cmd to select multiple</div>
+                    </div>
+                    
+                    <!-- Category Slicer -->
+                    <div class="mb-3">
+                        <label class="form-label fw-medium text-muted small">Category</label>
+                        <select id="categoryFilter" multiple class="form-select" size="4" onchange="applyFilters()"></select>
+                        <div class="form-text small text-muted">Hold Ctrl/Cmd to select multiple</div>
+                    </div>
+                    
+                    <!-- Timeline / Duration -->
+                    <div class="mb-3">
+                        <label class="form-label fw-medium text-muted small">Timeline (Duration)</label>
+                        <div class="d-flex gap-2">
+                            <div class="flex-fill">
+                                <small class="text-muted">From</small>
+                                <input type="date" id="dateFrom" class="form-control" onchange="applyFilters()">
+                            </div>
+                            <div class="flex-fill">
+                                <small class="text-muted">To</small>
+                                <input type="date" id="dateTo" class="form-control" onchange="applyFilters()">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="d-flex gap-2 mt-4">
+                        <button onclick="applyFilters()" class="btn btn-primary flex-fill">
+                            <span class="me-1">📌</span> Apply Filters
+                        </button>
+                        <button onclick="clearFilters()" class="btn btn-outline-secondary flex-fill">
+                            Clear All
+                        </button>
+                    </div>
+                    
+                    <div id="filter-summary" class="mt-3 small text-muted border-top pt-3"></div>
+                </div>
+            </div>
+            
+            <!-- MAIN DASHBOARD -->
+            <div class="col-lg-9">
+                
+                <!-- KPIs -->
+                <div class="row g-3 mb-4" id="kpiContainer">
+                    <!-- Populated by JS -->
+                </div>
+                
+                <!-- Charts Row 1 -->
+                <div class="row g-3 mb-4">
+                    <!-- Trend Line Chart (Timeline) -->
+                    <div class="col-lg-7">
+                        <div class="card dashboard-card h-100">
+                            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0 fw-semibold">📈 Performance Trend Over Duration</h6>
+                                <span class="badge bg-info text-white">Avg ACOS • CTR • Conversions</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="trendChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Pie Chart - Keyword Type -->
+                    <div class="col-lg-5">
+                        <div class="card dashboard-card h-100">
+                            <div class="card-header bg-white border-0">
+                                <h6 class="mb-0 fw-semibold">🔠 Keyword Type Distribution</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="pieChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Charts Row 2 -->
+                <div class="row g-3 mb-4">
+                    <!-- Bar - Top Keywords by Conversions -->
+                    <div class="col-lg-6">
+                        <div class="card dashboard-card h-100">
+                            <div class="card-header bg-white border-0">
+                                <h6 class="mb-0 fw-semibold">🏆 Top 10 Keywords by Sponsored Conversions</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="topKeywordsChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Bar - Category Performance -->
+                    <div class="col-lg-6">
+                        <div class="card dashboard-card h-100">
+                            <div class="card-header bg-white border-0">
+                                <h6 class="mb-0 fw-semibold">📦 Avg ACOS by Category</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="categoryChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Data Table -->
+                <div class="card dashboard-card mb-4">
+                    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0 fw-semibold">📋 Full Dataset Table <span id="tableCount" class="text-muted small"></span></h6>
+                        <input type="text" id="tableSearch" placeholder="Filter table..." class="form-control w-50" onkeyup="filterTable()">
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="dataTable">
+                                <thead class="table-light sticky-top">
+                                    <tr id="tableHeader">
+                                        <!-- Populated by JS -->
+                                    </tr>
+                                </thead>
+                                <tbody id="tableBody">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Deep Analysis Section -->
+                <div class="card dashboard-card">
+                    <div class="card-header bg-white border-0">
+                        <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2">
+                            <span>🔬 Deep Analysis &amp; Insights</span>
+                            <span class="badge bg-success">AI-powered</span>
+                        </h5>
+                    </div>
+                    <div class="card-body" id="deepAnalysis">
+                        <div class="row g-4">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let rawData = [];
+        let filteredData = [];
+        let allCharts = {};
+        
+        // Headers from your dataset (exact match required)
+        const HEADERS = [
+            "keyword", "keywordType", "category", "trafficSelectedSubcats", "trafficAcrossAmazon", 
+            "rank", "firstPageSpSOV", "firstPageTopSpSOV", "firstPageSpCTR", "firstPageSpCPC", 
+            "firstPageSpACOS", "firstPageSpConversions", "overallSpSOV", "overallSpCTR", 
+            "overallSpCPC", "overallSpACOS", "overallSpConversions", "restOfSearchSpSOV", 
+            "topDisplayedSPAsin", "mostClickedSpAsin", "totalFirstPageCoverage", "firstPageSpCoverage", 
+            "overallOrganicSOV", "firstPageOrganicCoverage", "topDisplayedOrganicAsin", 
+            "mostClickedOrganicAsin", "duration"
+        ];
+        
+        /**
+         * Handle Excel file upload using SheetJS
+         */
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // Convert to JSON with exact header matching
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { 
+                        header: 1, 
+                        defval: "" 
+                    });
+                    
+                    // First row is headers - validate
+                    const fileHeaders = jsonData[0].map(h => h.toString().trim());
+                    
+                    // Map data rows to objects using your exact headers
+                    rawData = jsonData.slice(1).map(row => {
+                        const obj = {};
+                        HEADERS.forEach((header, index) => {
+                            // Handle possible column order differences
+                            const colIndex = fileHeaders.indexOf(header);
+                            if (colIndex > -1) {
+                                let value = row[colIndex];
+                                // Convert numeric fields
+                                if (["firstPageSpSOV", "firstPageTopSpSOV", "firstPageSpCTR", "firstPageSpCPC", 
+                                     "firstPageSpACOS", "firstPageSpConversions", "overallSpSOV", "overallSpCTR", 
+                                     "overallSpCPC", "overallSpACOS", "overallSpConversions", "restOfSearchSpSOV", 
+                                     "totalFirstPageCoverage", "firstPageSpCoverage", "overallOrganicSOV", 
+                                     "firstPageOrganicCoverage"].includes(header)) {
+                                    value = parseFloat(value) || 0;
+                                }
+                                obj[header] = value;
+                            } else {
+                                obj[header] = "";
+                            }
+                        });
+                        return obj;
+                    }).filter(row => row.keyword); // Remove completely empty rows
+                    
+                    if (rawData.length === 0) {
+                        alert("No valid data found in the uploaded Excel file. Please check the headers match the required columns.");
+                        return;
+                    }
+                    
+                    // Initialize dashboard
+                    document.getElementById("record-count").innerHTML = `<span class="badge bg-success">${rawData.length} records loaded</span>`;
+                    initializeFilters();
+                    applyFilters();
+                    
+                    console.log(`✅ Loaded ${rawData.length} rows successfully`);
+                    
+                } catch (err) {
+                    console.error(err);
+                    alert("Error reading Excel file. Please ensure it's a valid .xlsx or .xls file with the correct headers.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        
+        /**
+         * Populate all filter dropdowns with unique values
+         */
+        function initializeFilters() {
+            if (!rawData.length) return;
+            
+            // Keyword Type
+            const keywordTypes = [...new Set(rawData.map(r => r.keywordType).filter(Boolean))].sort();
+            const ktSelect = document.getElementById("keywordTypeFilter");
+            ktSelect.innerHTML = keywordTypes.map(type => `<option value="${type}">${type}</option>`).join('');
+            
+            // Category
+            const categories = [...new Set(rawData.map(r => r.category).filter(Boolean))].sort();
+            const catSelect = document.getElementById("categoryFilter");
+            catSelect.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+            
+            // Set initial date range (if duration exists)
+            const durations = rawData.map(r => r.duration).filter(Boolean);
+            if (durations.length) {
+                // Try to parse dates - take earliest and latest
+                const dateObjects = durations.map(d => {
+                    const dt = new Date(d);
+                    return isNaN(dt) ? null : dt;
+                }).filter(Boolean);
+                
+                if (dateObjects.length) {
+                    const minDate = new Date(Math.min(...dateObjects));
+                    const maxDate = new Date(Math.max(...dateObjects));
+                    
+                    document.getElementById("dateFrom").value = minDate.toISOString().split('T')[0];
+                    document.getElementById("dateTo").value = maxDate.toISOString().split('T')[0];
+                }
+            }
+        }
+        
+        /**
+         * Apply all filters and re-render entire dashboard
+         */
+        function applyFilters() {
+            if (!rawData.length) return;
+            
+            const searchTerm = document.getElementById("keywordSearch").value.toLowerCase().trim();
+            
+            // Selected filters
+            const selectedTypes = Array.from(document.getElementById("keywordTypeFilter").selectedOptions).map(opt => opt.value);
+            const selectedCategories = Array.from(document.getElementById("categoryFilter").selectedOptions).map(opt => opt.value);
+            
+            const fromDateStr = document.getElementById("dateFrom").value;
+            const toDateStr = document.getElementById("dateTo").value;
+            const fromDate = fromDateStr ? new Date(fromDateStr) : null;
+            const toDate = toDateStr ? new Date(toDateStr) : null;
+            
+            // Filter the data
+            filteredData = rawData.filter(row => {
+                // Keyword search
+                if (searchTerm && !row.keyword.toLowerCase().includes(searchTerm)) return false;
+                
+                // Keyword Type
+                if (selectedTypes.length > 0 && !selectedTypes.includes(row.keywordType)) return false;
+                
+                // Category
+                if (selectedCategories.length > 0 && !selectedCategories.includes(row.category)) return false;
+                
+                // Timeline filter
+                if (fromDate || toDate) {
+                    const rowDate = new Date(row.duration);
+                    if (isNaN(rowDate)) return true; // If not a valid date, include
+                    
+                    if (fromDate && rowDate < fromDate) return false;
+                    if (toDate && rowDate > toDate) return false;
+                }
+                
+                return true;
+            });
+            
+            // Render everything
+            renderKPIs();
+            renderCharts();
+            renderTable();
+            renderDeepAnalysis();
+            
+            // Update filter summary
+            const summaryEl = document.getElementById("filter-summary");
+            summaryEl.innerHTML = `
+                <strong>${filteredData.length}</strong> of <strong>${rawData.length}</strong> records shown<br>
+                <span class="text-muted">Filters active: ${selectedTypes.length + selectedCategories.length + (searchTerm ? 1 : 0) + (fromDate ? 1 : 0)} </span>
+            `;
+        }
+        
+        /**
+         * Clear all filters
+         */
+        function clearFilters() {
+            document.getElementById("keywordSearch").value = "";
+            document.getElementById("keywordTypeFilter").selectedIndex = -1;
+            document.getElementById("categoryFilter").selectedIndex = -1;
+            
+            // Reset dates to full range
+            initializeFilters();
+            
+            applyFilters();
+        }
+        
+        /**
+         * KPI Cards - 8 key metrics
+         */
+        function renderKPIs() {
+            const container = document.getElementById("kpiContainer");
+            
+            if (!filteredData.length) {
+                container.innerHTML = `<div class="col-12 text-center py-5 text-muted">No data to display. Upload an Excel file or adjust filters.</div>`;
+                return;
+            }
+            
+            // Calculations
+            const totalKeywords = filteredData.length;
+            
+            const totalSpConversions = filteredData.reduce((sum, r) => sum + (parseFloat(r.overallSpConversions) || 0), 0);
+            const totalFirstPageConversions = filteredData.reduce((sum, r) => sum + (parseFloat(r.firstPageSpConversions) || 0), 0);
+            
+            const avgOverallACOS = filteredData.length 
+                ? (filteredData.reduce((sum, r) => sum + (parseFloat(r.overallSpACOS) || 0), 0) / filteredData.length).toFixed(1)
+                : 0;
+            
+            const avgOverallCTR = filteredData.length 
+                ? (filteredData.reduce((sum, r) => sum + (parseFloat(r.overallSpCTR) || 0), 0) / filteredData.length).toFixed(2)
+                : 0;
+            
+            const avgFirstPageSOV = filteredData.length 
+                ? (filteredData.reduce((sum, r) => sum + (parseFloat(r.firstPageSpSOV) || 0), 0) / filteredData.length).toFixed(1)
+                : 0;
+            
+            const totalCoverage = filteredData.reduce((sum, r) => sum + (parseFloat(r.totalFirstPageCoverage) || 0), 0);
+            const avgCoverage = totalCoverage / filteredData.length;
+            
+            const topClickedAsin = filteredData.reduce((acc, r) => {
+                const asin = r.mostClickedSpAsin || "";
+                acc[asin] = (acc[asin] || 0) + 1;
+                return acc;
+            }, {});
+            const mostFrequentClicked = Object.keys(topClickedAsin).reduce((a, b) => topClickedAsin[a] > topClickedAsin[b] ? a : b, "N/A");
+            
+            const html = `
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Total Keywords</div>
+                        <div class="kpi-value">${totalKeywords}</div>
+                        <div class="text-success small">Analyzed</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Total SP Conversions</div>
+                        <div class="kpi-value">${Math.round(totalSpConversions)}</div>
+                        <div class="text-muted small">+ ${Math.round(totalFirstPageConversions)} first-page</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Avg Overall ACOS</div>
+                        <div class="kpi-value">${avgOverallACOS}%</div>
+                        <div class="text-danger small">Cost of sales</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Avg Overall CTR</div>
+                        <div class="kpi-value">${avgOverallCTR}%</div>
+                        <div class="text-success small">Click performance</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Avg First Page SOV</div>
+                        <div class="kpi-value">${avgFirstPageSOV}%</div>
+                        <div class="text-primary small">Sponsored share</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Avg First Page Coverage</div>
+                        <div class="kpi-value">${avgCoverage.toFixed(1)}%</div>
+                        <div class="text-info small">Search visibility</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Most Clicked SP ASIN</div>
+                        <div class="kpi-value text-truncate" style="font-size:1.4rem">${mostFrequentClicked}</div>
+                        <div class="text-muted small">Across all keywords</div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card dashboard-card h-100 text-center p-3">
+                        <div class="text-muted small mb-1">Organic SOV (Avg)</div>
+                        <div class="kpi-value">${filteredData.length ? (filteredData.reduce((sum, r) => sum + (parseFloat(r.overallOrganicSOV) || 0), 0) / filteredData.length).toFixed(1) : 0}%</div>
+                        <div class="text-warning small">Non-sponsored</div>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+        
+        /**
+         * Render all 4 advanced charts using Chart.js
+         */
+        function renderCharts() {
+            // Destroy old charts
+            Object.values(allCharts).forEach(chart => chart && chart.destroy());
+            allCharts = {};
+            
+            if (!filteredData.length) return;
+            
+            // 1. Trend Line Chart - Group by duration
+            const durationMap = {};
+            filteredData.forEach(row => {
+                const dateKey = row.duration || "Unknown";
+                if (!durationMap[dateKey]) {
+                    durationMap[dateKey] = { count: 0, acos: 0, ctr: 0, conv: 0 };
+                }
+                durationMap[dateKey].count++;
+                durationMap[dateKey].acos += parseFloat(row.overallSpACOS) || 0;
+                durationMap[dateKey].ctr += parseFloat(row.overallSpCTR) || 0;
+                durationMap[dateKey].conv += parseFloat(row.overallSpConversions) || 0;
+            });
+            
+            const sortedDates = Object.keys(durationMap).sort((a, b) => new Date(a) - new Date(b));
+            
+            const trendData = {
+                labels: sortedDates,
+                acos: sortedDates.map(d => (durationMap[d].acos / durationMap[d].count).toFixed(1)),
+                ctr: sortedDates.map(d => (durationMap[d].ctr / durationMap[d].count).toFixed(2)),
+                conv: sortedDates.map(d => durationMap[d].conv)
+            };
+            
+            allCharts.trendChart = new Chart(document.getElementById("trendChart"), {
+                type: 'line',
+                data: {
+                    labels: trendData.labels,
+                    datasets: [
+                        {
+                            label: 'Avg ACOS (%)',
+                            data: trendData.acos,
+                            borderColor: '#FF4D4F',
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        },
+                        {
+                            label: 'Avg CTR (%)',
+                            data: trendData.ctr,
+                            borderColor: '#00A8E8',
+                            tension: 0.3,
+                            yAxisID: 'y2'
+                        },
+                        {
+                            label: 'Total Conversions',
+                            data: trendData.conv,
+                            borderColor: '#52C41A',
+                            tension: 0.3,
+                            yAxisID: 'y3'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        y1: { type: 'linear', position: 'left', title: { display: true, text: 'ACOS %' } },
+                        y2: { type: 'linear', position: 'right', title: { display: true, text: 'CTR %' }, grid: { drawOnChartArea: false } },
+                        y3: { type: 'linear', position: 'right', title: { display: true, text: 'Conversions' }, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+            
+            // 2. Pie - Keyword Type
+            const typeCounts = {};
+            filteredData.forEach(r => {
+                const t = r.keywordType || "Unknown";
+                typeCounts[t] = (typeCounts[t] || 0) + 1;
+            });
+            
+            allCharts.pieChart = new Chart(document.getElementById("pieChart"), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(typeCounts),
+                    datasets: [{
+                        data: Object.values(typeCounts),
+                        backgroundColor: ['#00A8E8', '#FF4D4F', '#52C41A', '#FAAD14', '#722ED1']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+            
+            // 3. Top 10 Keywords by Conversions
+            const keywordPerf = filteredData
+                .map(r => ({
+                    keyword: r.keyword.length > 25 ? r.keyword.substring(0, 22) + "..." : r.keyword,
+                    conv: parseFloat(r.overallSpConversions) || 0
+                }))
+                .sort((a, b) => b.conv - a.conv)
+                .slice(0, 10);
+            
+            allCharts.topKeywordsChart = new Chart(document.getElementById("topKeywordsChart"), {
+                type: 'bar',
+                data: {
+                    labels: keywordPerf.map(k => k.keyword),
+                    datasets: [{
+                        label: 'Sponsored Conversions',
+                        data: keywordPerf.map(k => k.conv),
+                        backgroundColor: '#00A8E8'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } }
+                }
+            });
+            
+            // 4. Avg ACOS by Category
+            const catMap = {};
+            filteredData.forEach(r => {
+                const cat = r.category || "Unknown";
+                if (!catMap[cat]) catMap[cat] = { sum: 0, count: 0 };
+                catMap[cat].sum += parseFloat(r.overallSpACOS) || 0;
+                catMap[cat].count++;
+            });
+            
+            const catLabels = Object.keys(catMap);
+            const catAcos = catLabels.map(c => (catMap[c].sum / catMap[c].count).toFixed(1));
+            
+            allCharts.categoryChart = new Chart(document.getElementById("categoryChart"), {
+                type: 'bar',
+                data: {
+                    labels: catLabels,
+                    datasets: [{
+                        label: 'Avg ACOS %',
+                        data: catAcos,
+                        backgroundColor: '#FAAD14'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+        
+        /**
+         * Render interactive sortable table
+         */
+        function renderTable() {
+            const tbody = document.getElementById("tableBody");
+            const headerRow = document.getElementById("tableHeader");
+            const countEl = document.getElementById("tableCount");
+            
+            countEl.textContent = `(${filteredData.length} rows)`;
+            
+            // Headers (only first 12 + last for readability)
+            const displayHeaders = HEADERS.slice(0, 12).concat(["overallSpACOS", "overallSpConversions", "duration"]);
+            
+            headerRow.innerHTML = displayHeaders.map(h => {
+                return `<th onclick="sortTable('${h}')" class="cursor-pointer">${h.replace(/([A-Z])/g, ' $1').trim()}</th>`;
+            }).join('');
+            
+            // Body
+            tbody.innerHTML = filteredData.map((row, idx) => {
+                return `<tr>
+                    ${displayHeaders.map(h => `<td>${row[h] !== undefined ? row[h] : ''}</td>`).join('')}
+                </tr>`;
+            }).join('');
+            
+            // Make table sortable by clicking headers
+            window.currentSort = { column: null, asc: true };
+        }
+        
+        /**
+         * Simple table sort helper
+         */
+        window.sortTable = function(column) {
+            if (!filteredData.length) return;
+            
+            const isAsc = window.currentSort.column === column ? !window.currentSort.asc : true;
+            window.currentSort = { column, asc: isAsc };
+            
+            filteredData.sort((a, b) => {
+                let valA = a[column];
+                let valB = b[column];
+                
+                // Numeric sort
+                if (!isNaN(parseFloat(valA)) && !isNaN(parseFloat(valB))) {
+                    return isAsc ? parseFloat(valA) - parseFloat(valB) : parseFloat(valB) - parseFloat(valA);
+                }
+                
+                // String sort
+                valA = String(valA || "").toLowerCase();
+                valB = String(valB || "").toLowerCase();
+                return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+            });
+            
+            // Re-render body only
+            const tbody = document.getElementById("tableBody");
+            const displayHeaders = HEADERS.slice(0, 12).concat(["overallSpACOS", "overallSpConversions", "duration"]);
+            tbody.innerHTML = filteredData.map(row => {
+                return `<tr>
+                    ${displayHeaders.map(h => `<td>${row[h] !== undefined ? row[h] : ''}</td>`).join('')}
+                </tr>`;
+            }).join('');
+        };
+        
+        /**
+         * Inline table search (filters displayed rows)
+         */
+        function filterTable() {
+            const term = document.getElementById("tableSearch").value.toLowerCase().trim();
+            const rows = document.querySelectorAll("#tableBody tr");
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(term) ? "" : "none";
+            });
+        }
+        
+        /**
+         * Deep Analysis - generates actionable insights
+         */
+        function renderDeepAnalysis() {
+            const container = document.getElementById("deepAnalysis");
+            
+            if (!filteredData.length) {
+                container.innerHTML = `<p class="text-center text-muted py-4">Upload data to unlock deep insights</p>`;
+                return;
+            }
+            
+            // Insight 1: Best performing category
+            const catStats = {};
+            filteredData.forEach(r => {
+                const cat = r.category || "Unknown";
+                if (!catStats[cat]) catStats[cat] = { acosSum: 0, convSum: 0, count: 0 };
+                catStats[cat].acosSum += parseFloat(r.overallSpACOS) || 0;
+                catStats[cat].convSum += parseFloat(r.overallSpConversions) || 0;
+                catStats[cat].count++;
+            });
+            
+            let bestCategory = Object.keys(catStats).reduce((best, cat) => {
+                const avgAcos = catStats[cat].acosSum / catStats[cat].count;
+                const bestAvg = catStats[best].acosSum / catStats[best].count;
+                return avgAcos < bestAvg ? cat : best;
+            }, Object.keys(catStats)[0]);
+            
+            const bestAvgACOS = (catStats[bestCategory].acosSum / catStats[bestCategory].count).toFixed(1);
+            
+            // Insight 2: High SOV low CTR opportunities
+            const opportunities = filteredData
+                .filter(r => (parseFloat(r.firstPageSpSOV) || 0) > 40 && (parseFloat(r.overallSpCTR) || 0) < 3)
+                .slice(0, 5)
+                .map(r => r.keyword);
+            
+            // Insight 3: Top ASINs
+            const asinMap = {};
+            filteredData.forEach(r => {
+                const asin = r.topDisplayedSPAsin || "N/A";
+                asinMap[asin] = (asinMap[asin] || 0) + 1;
+            });
+            const topAsins = Object.entries(asinMap)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3)
+                .map(([asin, count]) => `${asin} (${count}x)`);
+            
+            // Insight 4: Overall summary numbers
+            const highCoverageCount = filteredData.filter(r => (parseFloat(r.firstPageSpCoverage) || 0) > 80).length;
+            
+            const html = `
+                <div class="col-md-4">
+                    <div class="deep-insight p-4 rounded-3 h-100">
+                        <h6 class="fw-semibold">🏆 Best Performing Category</h6>
+                        <p class="display-6 mb-0 text-success">${bestCategory}</p>
+                        <p class="mb-0">Avg ACOS <strong>${bestAvgACOS}%</strong> — ${catStats[bestCategory].count} keywords</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="deep-insight p-4 rounded-3 h-100">
+                        <h6 class="fw-semibold">🚀 Optimization Opportunities</h6>
+                        <p class="small mb-2">High SOV • Low CTR keywords (improve ad copy):</p>
+                        <ul class="list-unstyled mb-0">
+                            ${opportunities.length ? opportunities.map(k => `<li class="mb-1">• ${k}</li>`).join('') : '<li class="text-muted">None found in current filters</li>'}
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="deep-insight p-4 rounded-3 h-100">
+                        <h6 class="fw-semibold">🔥 Top Displayed ASINs</h6>
+                        <ol class="mb-0">
+                            ${topAsins.map(a => `<li>${a}</li>`).join('')}
+                        </ol>
+                        <hr>
+                        <p class="small mb-0"><strong>${highCoverageCount}</strong> keywords have &gt;80% first-page coverage</p>
+                    </div>
+                </div>
+                
+                <div class="col-12 mt-3 text-center text-muted small">
+                    💡 Tip: Try filtering by a single category to get even more granular insights. 
+                    Export the filtered dataset anytime using the button in the top bar.
+                </div>
+            `;
+            
+            container.querySelector(".row").innerHTML = html;
+        }
+        
+        /**
+         * Export filtered data as CSV
+         */
+        function exportFilteredData() {
+            if (!filteredData.length) {
+                alert("No data to export. Upload and filter first.");
+                return;
+            }
+            
+            const csvRows = [];
+            // Headers
+            csvRows.push(HEADERS.join(","));
+            
+            // Data
+            filteredData.forEach(row => {
+                const values = HEADERS.map(h => {
+                    let v = row[h] !== undefined ? row[h] : "";
+                    // Escape commas and quotes
+                    if (typeof v === "string" && (v.includes(",") || v.includes('"'))) {
+                        v = `"${v.replace(/"/g, '""')}"`;
+                    }
+                    return v;
+                });
+                csvRows.push(values.join(","));
+            });
+            
+            const csvContent = csvRows.join("\n");
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `amazon_keyword_performance_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+        }
+        
+        /**
+         * Reset entire dashboard
+         */
+        function resetDashboard() {
+            if (confirm("Reset dashboard and clear all data?")) {
+                rawData = [];
+                filteredData = [];
+                document.getElementById("record-count").innerHTML = `0 records loaded`;
+                document.getElementById("kpiContainer").innerHTML = "";
+                document.getElementById("tableBody").innerHTML = "";
+                Object.values(allCharts).forEach(c => c && c.destroy());
+                document.getElementById("deepAnalysis").innerHTML = `<div class="row g-4"></div>`;
+                alert("✅ Dashboard reset. Upload a new Excel file to begin.");
+            }
+        }
+        
+        // Keyboard shortcut: Ctrl/Cmd + K focuses search
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                document.getElementById("keywordSearch").focus();
+            }
+        });
+        
+        console.log("%c🚀 Amazon Keyword Performance Dashboard ready! Upload your Excel file with the exact headers provided.", "color:#00A8E8; font-weight:600");
+    </script>
+</body>
+</html>
